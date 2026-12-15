@@ -162,7 +162,7 @@ curl -s localhost:8080/api/notification/notifications/me -H "Authorization: Bear
 ## Материалы проекта
 
 - `docs/fitness-club-flow.drawio` — схема микросервисов (открывается на https://app.diagrams.net/).
-- `docs/` — презентация проекта (PDF).
+- `docs/presentation.pdf` — презентация проекта.
 
 ## Упрощения (для учебного проекта)
 
