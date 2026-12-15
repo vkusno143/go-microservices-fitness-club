@@ -14,6 +14,26 @@
 | `gateway` | единая точка входа, проверка токена | — |
 | `client` | консольное приложение-клиент (демо) | — |
 
+
+## Архитектура
+
+```
+client ── HTTP ──▶ ┌──────────────────────────┐   (порт 8080)
+                   │       api-gateway        │
+                   │   проверка JWT + прокси  │
+                   └────────────┬─────────────┘
+                                │ добавляет X-User-ID, X-User-Role
+   ┌────────────┬────────────┬──┴─────────┬────────────┬────────────┐
+   ▼            ▼            ▼            ▼            ▼            ▼
+ auth      membership     booking     trainer      progress   notification
+   │            │            │            │            │            │
+   ▼            ▼            ▼            ▼            ▼            ▼
+PostgreSQL    MySQL       MongoDB   Elasticsearch  InfluxDB       Redis
+
+booking ──REST──▶ membership   (есть ли активный абонемент?)
+booking ──Redis Stream "booking_events"──▶ notification
+```
+
 ## Запуск
 
 Нужен только Docker.
