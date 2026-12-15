@@ -3,8 +3,10 @@
 package main
 
 import (
+	"embed"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"log"
 	"net/http"
 	"net/http/httputil"
@@ -14,6 +16,11 @@ import (
 
 	"fitness-club/internal/common"
 )
+
+// Простой фронтенд (одна HTML-страница) вшит в шлюз и отдаётся на /.
+//
+//go:embed web
+var webFS embed.FS
 
 var (
 	proxies    = map[string]*httputil.ReverseProxy{}
@@ -46,6 +53,11 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/", route)
+	site, err := fs.Sub(webFS, "web")
+	if err != nil {
+		log.Fatalf("[gateway] web: %v", err)
+	}
+	mux.Handle("/", http.FileServer(http.FS(site)))
 	common.Run("gateway", mux)
 }
 
