@@ -64,6 +64,8 @@ docker compose up --build          # поднимает 6 БД, 6 сервисо
 docker compose --profile demo run --rm client   # прогон полного сценария
 ```
 
+После запуска откройте в браузере **http://localhost:8080**: там простая веб-страница (вход, занятия, абонементы, записи, тренеры, уведомления). Чтобы создавать занятия и тренеров, зарегистрируйтесь с email `admin@fitness.local`.
+
 Первый запуск занимает несколько минут: Elasticsearch стартует дольше остальных,
 сервисы сами ждут свои базы (повторяют подключение до ~2 минут).
 
@@ -130,6 +132,7 @@ curl -s localhost:8080/api/notification/notifications/me -H "Authorization: Bear
 ```
 .
 ├── gateway/                 # API Gateway: проверка JWT, проксирование
+│   └── web/index.html       # простой фронтенд (одна страница, отдаётся шлюзом)
 ├── services/
 │   ├── auth/                # PostgreSQL
 │   ├── membership/          # MySQL
