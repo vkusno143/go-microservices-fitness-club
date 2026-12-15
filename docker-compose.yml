@@ -1,0 +1,115 @@
+# Запуск: docker compose up --build
+# Демо-клиент: docker compose --profile demo run --rm client
+x-go: &go
+  restart: on-failure
+
+services:
+  # ---------- 6 разных баз данных ----------
+  postgres:           # auth-service
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: fitness, POSTGRES_PASSWORD: fitness, POSTGRES_DB: auth}
+    volumes: [pg_data:/var/lib/postgresql/data]
+
+  mysql:              # membership-service
+    image: mysql:8.4
+    environment: {MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: membership, MYSQL_USER: fitness, MYSQL_PASSWORD: fitness}
+    volumes: [mysql_data:/var/lib/mysql]
+
+  mongo:              # booking-service
+    image: mongo:7
+    volumes: [mongo_data:/data/db]
+
+  elasticsearch:      # trainer-service
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    volumes: [es_data:/usr/share/elasticsearch/data]
+
+  influxdb:           # progress-service
+    image: influxdb:2.7
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE: setup
+      DOCKER_INFLUXDB_INIT_USERNAME: fitness
+      DOCKER_INFLUXDB_INIT_PASSWORD: fitness123
+      DOCKER_INFLUXDB_INIT_ORG: fitness
+      DOCKER_INFLUXDB_INIT_BUCKET: progress
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: fitness-token
+    volumes: [influx_data:/var/lib/influxdb2]
+
+  redis:              # notification-service (+ брокер событий для booking-service)
+    image: redis:7-alpine
+    volumes: [redis_data:/data]
+
+  # ---------- 6 микросервисов на Go ----------
+  auth-service:
+    <<: *go
+    build: {context: ., args: {TARGET: ./services/auth}}
+    environment:
+      POSTGRES_DSN: postgres://fitness:fitness@postgres:5432/auth?sslmode=disable
+      JWT_SECRET: change-me-in-production
+      ADMIN_EMAIL: admin@fitness.local
+    depends_on: [postgres]
+
+  membership-service:
+    <<: *go
+    build: {context: ., args: {TARGET: ./services/membership}}
+    environment:
+      MYSQL_DSN: fitness:fitness@tcp(mysql:3306)/membership?parseTime=true&loc=UTC
+    depends_on: [mysql]
+
+  booking-service:
+    <<: *go
+    build: {context: ., args: {TARGET: ./services/booking}}
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      REDIS_ADDR: redis:6379
+      MEMBERSHIP_URL: http://membership-service:8080
+    depends_on: [mongo, redis, membership-service]
+
+  trainer-service:
+    <<: *go
+    build: {context: ., args: {TARGET: ./services/trainer}}
+    environment:
+      ELASTIC_URL: http://elasticsearch:9200
+    depends_on: [elasticsearch]
+
+  progress-service:
+    <<: *go
+    build: {context: ., args: {TARGET: ./services/progress}}
+    environment:
+      INFLUX_URL: http://influxdb:8086
+      INFLUX_TOKEN: fitness-token
+      INFLUX_ORG: fitness
+      INFLUX_BUCKET: progress
+    depends_on: [influxdb]
+
+  notification-service:
+    <<: *go
+    build: {context: ., args: {TARGET: ./services/notification}}
+    environment:
+      REDIS_ADDR: redis:6379
+    depends_on: [redis]
+
+  # ---------- Вход в систему ----------
+  gateway:
+    <<: *go
+    build: {context: ., args: {TARGET: ./gateway}}
+    ports: ["8080:8080"]
+    depends_on: [auth-service, membership-service, booking-service, trainer-service, progress-service, notification-service]
+
+  client:             # демо-приложение (запускается вручную)
+    build: {context: ., args: {TARGET: ./client}}
+    environment:
+      GATEWAY_URL: http://gateway:8080
+    depends_on: [gateway]
+    profiles: [demo]
+
+volumes:
+  pg_data:
+  mysql_data:
+  mongo_data:
+  es_data:
+  influx_data:
+  redis_data:
